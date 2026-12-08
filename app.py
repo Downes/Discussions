@@ -1,9 +1,11 @@
 """
-discussions — peer discovery / signaling service for CList P2P chat
+discussions — room-listing bulletin board, used today for CList P2P chat
 
-Users advertise an active discussion (name + PeerJS peer ID) so others
-can find and join it. Actual chat messages travel peer-to-peer via WebRTC;
-this server only stores the ephemeral peer IDs.
+Users advertise an active room (name + application + join info) so others
+can find and join it. A room's `joinInfo` is opaque here — its shape is
+defined by `application` alone (e.g. a PeerJS peer ID for `p2p-chat`); this
+server never inspects it, only stores it. Actual chat messages travel
+peer-to-peer via WebRTC; this server only stores the ephemeral listing.
 
 All endpoints require a valid kvstore Bearer token, verified locally via
 JWT/JWKS ("Pattern B") against the issuer named in the token's own `iss`
@@ -190,32 +192,34 @@ def manage_discussions(identity):
         return jsonify(discussions), 200
 
     if request.method == 'POST':
-        # Advertise or heartbeat a discussion.
+        # Advertise or heartbeat a room.
         data = request.get_json(silent=True) or {}
-        name    = data.get('name', '').strip()
-        peer_id = data.get('peerId', '').strip()
-        if not name or not peer_id:
-            return jsonify({'error': 'name and peerId are required'}), 400
+        name        = data.get('name', '').strip()
+        application = data.get('application', '').strip()
+        join_info   = data.get('joinInfo')
+        if not name or not application or not isinstance(join_info, dict) or not join_info:
+            return jsonify({'error': 'name, application and joinInfo are required'}), 400
 
         is_public = bool(data.get('public', False))
         discussions = _prune(_load())
-        # Check if this is a heartbeat for an existing discussion.
+        # Check if this is a heartbeat for an existing room.
         for d in discussions:
             if d['name'] == name:
                 d['timestamp'] = int(time.time())   # heartbeat — refresh expiry
                 _save(discussions)
-                return jsonify({'message': 'Discussion advertised successfully'}), 201
-        # New discussion — enforce caps before appending.
+                return jsonify({'message': 'Room advertised successfully'}), 201
+        # New room — enforce caps before appending.
         if len(discussions) >= MAX_DISCUSSIONS_TOTAL:
             return jsonify({'error': 'Server discussion limit reached'}), 503
         kvstore_url = _kvstore_url()
         user_count = sum(1 for d in discussions if _kv_owns(d.get('owner', ''), identity, kvstore_url))
         if user_count >= MAX_DISCUSSIONS_PER_USER:
             return jsonify({'error': 'Per-user discussion limit reached'}), 429
-        discussions.append({'name': name, 'peerId': peer_id, 'owner': identity.qualified_id,
-                             'public': is_public, 'timestamp': int(time.time())})
+        discussions.append({'name': name, 'application': application, 'joinInfo': join_info,
+                             'owner': identity.qualified_id, 'public': is_public,
+                             'timestamp': int(time.time())})
         _save(discussions)
-        return jsonify({'message': 'Discussion advertised successfully'}), 201
+        return jsonify({'message': 'Room advertised successfully'}), 201
 
     if request.method == 'DELETE':
         # End a discussion — only the owner may delete it.
@@ -237,10 +241,11 @@ def manage_discussions(identity):
 
 @app.route('/api/discussions/public', methods=['GET'])
 def public_discussions():
-    """Return active public discussions — no auth required."""
+    """Return active public rooms — no auth required."""
     discussions = _prune(_load())
     _save(discussions)
-    public = [{'name': d['name'], 'peerId': d['peerId']} for d in discussions if d.get('public')]
+    public = [{'name': d['name'], 'application': d['application'], 'joinInfo': d['joinInfo']}
+              for d in discussions if d.get('public')]
     return jsonify(public), 200
 
 

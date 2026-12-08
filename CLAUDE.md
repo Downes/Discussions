@@ -1,12 +1,16 @@
 # discussions
 
-Peer discovery / signaling service for CList P2P chat.
+Room-listing bulletin board. Today its one consumer is CList P2P chat, but
+the room schema is application-agnostic — see Data format below.
 
 ## Overview
 
-Stores ephemeral peer IDs so CList users can find and join each other's
-PeerJS discussions. Actual chat is peer-to-peer (WebRTC); this server
-only acts as a bulletin board.
+Stores ephemeral room listings so users can find and join each other's
+rooms. Each listing names an `application` (e.g. `p2p-chat`) and carries an
+opaque `joinInfo` object whose shape that application defines; this server
+never inspects `joinInfo`, only stores and returns it. For `p2p-chat`,
+`joinInfo` is a PeerJS peer ID and actual chat is peer-to-peer (WebRTC) —
+this server only acts as a bulletin board, never sees chat content.
 
 ## Stack
 - Python 3.11 / Flask
@@ -71,14 +75,15 @@ kvstore Bearer token.
 ## API
 | Method  | Path               | Auth          | Description                              |
 |---------|--------------------|---------------|-------------------------------------------|
-| GET     | /api/discussions   | Bearer        | List active (non-expired) discussions    |
-| POST    | /api/discussions   | Bearer        | Advertise or heartbeat a discussion      |
-| DELETE  | /api/discussions   | Bearer        | End a discussion                         |
+| GET     | /api/discussions   | Bearer        | List active (non-expired) rooms          |
+| POST    | /api/discussions   | Bearer        | Advertise or heartbeat a room            |
+| DELETE  | /api/discussions   | Bearer        | End a room                               |
+| GET     | /api/discussions/public | none     | List active public rooms                 |
 | GET     | /health            | none          | Health check                             |
 | GET/PUT | /admin/settings    | Bearer, admin | Generic admin-editable settings pattern (see below) |
 
-Discussions expire after 5 minutes without a heartbeat.
-The CList client re-POSTs every 60 seconds to keep a discussion alive.
+Rooms expire after 5 minutes without a heartbeat.
+The CList client re-POSTs every 60 seconds to keep a room alive.
 
 ## Admin settings
 
@@ -109,9 +114,18 @@ explicitly saves an override.
 ## Data format (discussions.json)
 ```json
 [
-  {"name": "My Discussion", "peerId": "uuid-...", "timestamp": 1234567890}
+  {"name": "My Discussion", "application": "p2p-chat", "joinInfo": {"peerId": "uuid-..."},
+   "owner": "did:web:kvstore.mooc.ca:users:alice", "public": false, "timestamp": 1234567890}
 ]
 ```
+`application` and `joinInfo` are required on every POST; `joinInfo` must be
+a non-empty object but this server does not validate its internal shape —
+that's entirely up to whatever application registered it. Adding a second
+application (e.g. a Jitsi or Matrix room listing) needs no server changes,
+only a client that posts/reads its own `joinInfo` shape under its own
+`application` value.
 
 ## CList client
 `dynamicp2p.js` points to `https://discussions.mooc.ca/api/discussions` — already wired up.
+Client-side, only `p2p-chat` is registered; see CList's own CLAUDE.md/docs
+for where that serialization lives.

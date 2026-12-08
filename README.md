@@ -1,5 +1,10 @@
 # discussions
 
+> **This README predates the Pattern B (local JWT/JWKS) auth migration.** The Auth section below
+> still describes the old `/auth/verify`-callback-only model. **`CLAUDE.md` in this directory is
+> current and is the source of truth** — see its Auth section in particular. The rest of this
+> file (architecture, API, data format) is unaffected by that migration and still accurate.
+
 Peer discovery and signaling service for [CList](https://github.com/Downes/CList) P2P chat.
 
 CList users can start a named discussion and advertise it here so others can find and join it. Actual chat messages travel directly between browsers over WebRTC (via [PeerJS](https://peerjs.com/)) — this server is only a bulletin board for peer IDs. It holds no message content and stores no history.
