@@ -79,6 +79,9 @@ kvstore Bearer token.
 | POST    | /api/discussions   | Bearer        | Advertise or heartbeat a room            |
 | DELETE  | /api/discussions   | Bearer        | End a room                               |
 | GET     | /api/discussions/public | none     | List active public rooms                 |
+| GET     | /api/discussions/p2p | Bearer      | Participant-leased P2P rooms (see below) |
+| POST    | /api/discussions/p2p | Bearer      | create / admit / join / heartbeat / leave |
+| GET     | /api/discussions/p2p/public | none | Public projection of the leased rooms    |
 | GET     | /health            | none          | Health check                             |
 | GET/PUT | /admin/settings    | Bearer, admin | Generic admin-editable settings pattern (see below) |
 
@@ -129,3 +132,22 @@ only a client that posts/reads its own `joinInfo` shape under its own
 `dynamicp2p.js` points to `https://discussions.mooc.ca/api/discussions` — already wired up.
 Client-side, only `p2p-chat` is registered; see CList's own CLAUDE.md/docs
 for where that serialization lives.
+
+
+## Participant-leased P2P directory
+
+The versioned /api/discussions/p2p API is independent of the legacy generic
+directory. See P2P-ROOMS.md for the protocol, limits and tests. The new SQLite
+database uses DATA_DIR; the existing admin enable gate and authentication apply.
+- Code: `p2p_rooms.py` (registered from `app.py`); data: `data/p2p_rooms.sqlite3`
+  (created on first start; leases/tickets stored only as SHA-256 hashes).
+- Specified by CList (request + patch in CList `docs/ai/2026-12-29-1347-*`);
+  CList enables it with `DISCUSSIONS_PARTICIPANT_LEASES` (off until live-tested).
+- Per-kvstore allowance (added here, not in the original patch): since any kvstore
+  can sign in, rooms created via a foreign kvstore share `MAX_ISSUER_ROOMS` (20)
+  per kvstore host; this server's own `KVSTORE_URL` users count only against
+  `MAX_ROOMS` (100).
+- Tests: `python3 -m unittest test_p2p_rooms` (host, no deps). HTTP tests need
+  Flask and the pinned packages, so run them in a throwaway container from the
+  built image (tests aren't copied into the image):
+  `docker run --rm --network none -e PYTHONDONTWRITEBYTECODE=1 -v /srv/apps/discussions:/app:ro -w /app discussions-discussions:latest python -m unittest -v test_p2p_http test_p2p_rooms`

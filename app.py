@@ -22,6 +22,7 @@ from flask import Flask, request, jsonify, g
 
 from clist_server_admin.sqlite import SettingField, init_settings_table, get_setting, register_admin_settings_routes
 from clist_kvstore_auth.sync import verify_token as _kv_verify_token, owns as _kv_owns
+from p2p_rooms import register_p2p_room_routes
 
 app = Flask(__name__)
 
@@ -254,6 +255,7 @@ def health():
     return jsonify({'status': 'ok'}), 200
 
 
+register_p2p_room_routes(app, token_required, DATA_DIR, _kvstore_url)
 register_admin_settings_routes(app, SETTINGS_SCHEMA, get_settings_db, verify_token_for_admin, SETTINGS_DEFAULTS)
 
 

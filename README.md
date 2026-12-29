@@ -103,3 +103,10 @@ The `data/` directory is bind-mounted from the host so state survives container 
 
 - [CList](https://github.com/Downes/CList) — the client-side app that uses this server (`js/dynamicp2p.js`)
 - [kvstore](https://github.com/Downes/kvstore) — credential store that handles authentication
+
+
+## Participant-leased P2P directory
+
+The versioned /api/discussions/p2p API is independent of the legacy generic
+directory. See P2P-ROOMS.md for the protocol, limits and tests. The new SQLite
+database uses DATA_DIR; the existing admin enable gate and authentication apply.
