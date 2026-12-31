@@ -39,9 +39,14 @@ kvstore Bearer token.
 - Opaque (pre-migration) tokens carry no `iss` and can't be verified
   locally, so they still fall back to `GET {KVSTORE_URL}/auth/verify`,
   cached in memory for `CACHE_TTL` (5 minutes) keyed by raw token. Real JWTs
-  are **not** cached here — local verification is already fast (PyJWKClient
-  caches each issuer's JWKS in-process), and caching a JWT's result would
-  let it keep working past its own `exp` claim for up to the cache TTL.
+  are **not** cached here — local verification is already fast (the
+  library's safe fetcher caches each issuer's keys in-process, including
+  failures), and caching a JWT's result would let it keep working past its
+  own `exp` claim for up to the cache TTL.
+- Since clist-kvstore-auth 444bdd3 (2026-12-30), key fetches use the library's
+  safe fetcher: https only, public addresses only, no redirects, with size and
+  time limits. A JWT whose `iss` isn't a canonical public https origin is
+  refused.
 - `token_required` injects the verified `Identity` (not a bare username) as
   the decorated view's first argument.
 - Owner enforcement: a discussion's `owner` field stores the qualified
